@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run dependency-free cache, storage and UI-contract tests
-        run: node --test tests/phase1s.test.mjs tests/phase1a.test.mjs tests/phase1b.test.mjs tests/phase1c.test.mjs tests/phase2a.test.mjs tests/phase2b.test.mjs tests/phase2c.test.mjs tests/phase3a.test.mjs tests/phase3b.test.mjs tests/phase3c.test.mjs tests/mobile-ux.test.mjs
+        run: node --test tests/phase1s.test.mjs tests/phase1a.test.mjs tests/phase1b.test.mjs tests/phase1c.test.mjs tests/phase2a.test.mjs tests/phase2b.test.mjs tests/phase2c.test.mjs tests/phase3a.test.mjs tests/phase3b.test.mjs tests/phase3c.test.mjs tests/mobile-ux.test.mjs tests/phase4a.test.mjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1
@@ -84,6 +84,12 @@ jobs:
           REQUIRE_BROWSER: '1'
           DMA_SCREENSHOT_DIR: artifacts/mobile-ux
         run: node --test tests/mobile-ux-browser.test.mjs
+      - name: Run Phase 4A departure items, history, battery, shortcut and offline browser checks
+        if: always()
+        env:
+          REQUIRE_BROWSER: '1'
+          DMA_SCREENSHOT_DIR: artifacts/phase4a
+        run: node --test tests/phase4a-browser.test.mjs
       - name: Save mobile visual-review screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -146,4 +152,11 @@ jobs:
         with:
           name: phase3c-mobile-reference
           path: artifacts/phase3c/
+          if-no-files-found: ignore
+      - name: Save Phase 4A departure references
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4a-mobile-reference
+          path: artifacts/phase4a/
           if-no-files-found: ignore

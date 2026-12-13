@@ -38,7 +38,7 @@ test('back-to-top is passive until scroll and leaves emergency dialer untouched'
 
 test('new style is shipped in updated offline cache without adding a network integration',()=>{
   assert.match(html,/href="\.\/mobile-ux\.css"/);
-  assert.match(sw,/disaster-management-app-v13/);
+  assert.match(sw,/disaster-management-app-v14/);
   assert.match(sw,/\.\/mobile-ux\.css/);
   assert.match(sw,/OWNED_CACHE = \/\^disaster-management-app-v/);
   assert.doesNotMatch(css,/https?:\/\//);

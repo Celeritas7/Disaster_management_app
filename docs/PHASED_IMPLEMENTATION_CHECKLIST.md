@@ -106,14 +106,16 @@ Status notation: `[x]` completed in the named work branch; `[ ]` pending. A chec
 
 ## Phase 4 — Departure and stranded assistance
 
-- [ ] **P4-01** Investigate Android background geofence and notification feasibility versus PWA restrictions before offering “automatic departure checks” (`DP-06–07,CF-10`).
-- [ ] **P4-02** Keep manual departure as a guaranteed fallback; add configurable items, dismissal and completion history (`DP-01–03,DP-08–11`).
-- [ ] **P4-03** Evaluate Bluetooth tags by platform/model/permission. Do **not** promise all AirTag/Tile/SmartTag devices are accessible to this web app (`DP-05,CF-11`).
-- [ ] **P4-04** Add verified battery/charging context only if the platform can supply it (`DP-04`).
+- [x] **P4-01 · Phase 4A investigation** Android background geofence and notification feasibility checked against PWA restrictions: **not achievable as a PWA** (no web geofencing, no background location, Notification Triggers discontinued, push needs a server). Manual check remains primary; added manifest home-screen shortcuts and a `?open=departure` link that the owner's own phone automation may open. No “automatic departure check” is offered (`DP-06–07,CF-10`).
+- [x] **P4-02 · Phase 4A code** Manual departure kept as the guaranteed path; added hide/show of the four original items, up to six personal items, recorded dismissal, and a 60-entry local completion history with outcome, unconfirmed items and shortcut-launch label (`DP-01–03,DP-08–11`).
+- [x] **P4-03 · Phase 4A evaluation** Bluetooth tags evaluated: Web Bluetooth needs a chooser and standard GATT services, background scanning is a draft only, and AirTag/Tile/SmartTag use proprietary networks. **No tag integration**; never show “tag last seen” (`DP-05,CF-11`).
+- [x] **P4-04 · Phase 4A code** Phone tile shows the browser's Battery Status report (level and charging) only where supplied; otherwise “not reported”. Low (≤20%, not charging) shows a non-blocking reminder. Never estimated (`DP-04`).
 - [ ] **P4-05** Enhance stranded options with validated operator/ATM/police/contact guidance and explicit service availability uncertainty (`ST-02–06,ST-08`).
 - [ ] **P4-06** Rank options by verified travel time, cost, opening hours and personal constraints; provide navigation actions only when supported (`ST-07,ST-09,ST-12–13`).
 
 **Exit gate:** No fake “tag last seen”, staff availability, cost, travel time, ATM compatibility or guaranteed fare loans. Explicit consent for location and clear user override.
+
+**Phase 4A implementation report:** [PHASE4A_IMPLEMENTATION_REPORT.md](PHASE4A_IMPLEMENTATION_REPORT.md) covers the feasibility findings (`P4-01`, `P4-03`, `P4-04`) and the departure code (`P4-02`, `P4-04`). Checkmarks mean implemented or decided in a review branch; physical Android shortcut, battery and layout acceptance remain release gates. `P4-05`/`P4-06` are planned for Phase 4B.
 
 ## Phase 5 — Night Out completion
 

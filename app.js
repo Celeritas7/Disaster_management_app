@@ -100,6 +100,23 @@
     {title:'Contact someone you trust',description:'Ask a colleague or friend for help, a transfer, or a place to wait.',when:'Use saved contacts if possible'},
     {title:'Seek help at a nearby 交番',description:'For urgent trouble, explain the situation at a police box. Financial assistance is not guaranteed.',when:'Avoid travelling to a closed or distant office'}
   ];
+  // Phase 4A: the four original departure items keep their v1 boolean keys.
+  // Personal items, hidden originals and outcome history are additive fields.
+  const DEPARTURE_CORE = [
+    {id:'wallet',title:'Wallet',note:'Cash and cards',icon:'wallet'},
+    {id:'pass',title:'Transit pass',note:'Card or mobile IC',icon:'document'},
+    {id:'phone',title:'Phone',note:'Battery and charger',icon:'phone'},
+    {id:'keys',title:'Keys',note:'Home and work keys',icon:'home'}
+  ];
+  const DEPARTURE_CORE_IDS = new Set(DEPARTURE_CORE.map(c=>c.id));
+  const DEPARTURE_MAX_CUSTOM = 6;
+  const DEPARTURE_HISTORY_MAX = 60;
+  const DEPARTURE_OUTCOMES = ['confirmed','missing','dismissed'];
+  const DEPARTURE_SOURCES = ['in-app','shortcut'];
+  const DEPARTURE_ITEM_ID = /^d-[1-9]\d{0,8}$/;
+  // Pages a home-screen shortcut or a phone automation may open directly.
+  const LAUNCH_PAGES = ['departure','incident','stranded'];
+  const emptyDepartureSetup = () => ({hidden:[],custom:[],nextId:1});
   // Generic, editable examples from the reference reflection screen. Never
   // infer that any of these events actually occurred for this user.
   const REFLECTION_IDEAS = [
@@ -219,6 +236,7 @@
       contacts:[],nextContactId:1,incident:{active:false,step:1,done:{},contacted:[],note:'',oneStep:false,cursor:{},outcomes:{},stepOutcomes:{},paused:false,lowPower:false,communication:emptyCommunication()},
       evidence:emptyEvidence(),
       departure:{wallet:false,pass:false,phone:false,keys:false},strandedStep:0,
+      departureSetup:emptyDepartureSetup(),departureHistory:[],
       night:{phase:'idle',limit:2,budget:3000,leave:'23:30',leaveAt:null,mode:'train',drinks:0,spent:0,note:'',costHistory:[]},
       scenario:false,logs:[],rules:[]};
   }
@@ -274,6 +292,33 @@
     d.nextContactId=Math.max(num(raw.nextContactId,1_000_000_000,1),...d.contacts.map(c=>Number(c.id.slice(2))+1),1);
     for(const k of Object.keys(d.departure)) d.departure[k]=!!obj(raw.departure)[k];
     d.strandedStep=num(raw.strandedStep,STRANDED.length-1);
+    // Phase 4A optional v1 fields. Records without them keep the original four
+    // items and an empty history; nothing is inferred about past departures.
+    const setup=obj(raw.departureSetup);
+    d.departureSetup.hidden=(Array.isArray(setup.hidden)?setup.hidden:[])
+      .filter(id=>DEPARTURE_CORE_IDS.has(id)).filter((id,k,all)=>all.indexOf(id)===k);
+    const seenDeparture=new Set();
+    for(const item of Array.isArray(setup.custom)?setup.custom:[]){
+      if(d.departureSetup.custom.length>=DEPARTURE_MAX_CUSTOM)break;
+      if(!item||typeof item!=='object'||!DEPARTURE_ITEM_ID.test(item.id)||seenDeparture.has(item.id))continue;
+      const title=str(item.title,40).trim();if(!title)continue;
+      seenDeparture.add(item.id);
+      d.departureSetup.custom.push({id:item.id,title,checked:!!item.checked});
+    }
+    d.departureSetup.nextId=Math.max(1,num(setup.nextId,1_000_000_000,1),
+      ...d.departureSetup.custom.map(c=>Number(c.id.slice(2))+1));
+    // An empty checklist would make "All with me" meaningless.
+    if(!d.departureSetup.custom.length&&d.departureSetup.hidden.length===DEPARTURE_CORE.length)d.departureSetup.hidden=[];
+    const titles=x=>(Array.isArray(x)?x:[]).filter(t=>typeof t==='string'&&t.trim()).slice(0,12).map(t=>t.slice(0,40));
+    d.departureHistory=(Array.isArray(raw.departureHistory)?raw.departureHistory:[]).filter(x=>x&&typeof x==='object'
+      &&typeof x.at==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d/.test(x.at)&&Number.isFinite(Date.parse(x.at))
+      &&DEPARTURE_OUTCOMES.includes(x.outcome)).slice(0,DEPARTURE_HISTORY_MAX).map(x=>{
+      const battery=obj(x.battery);
+      const level=Number.isInteger(battery.level)&&battery.level>=0&&battery.level<=100?battery.level:null;
+      return {at:x.at.slice(0,35),outcome:x.outcome,source:DEPARTURE_SOURCES.includes(x.source)?x.source:'in-app',
+        confirmed:titles(x.confirmed),unconfirmed:titles(x.unconfirmed),
+        battery:level===null?null:{level,charging:typeof battery.charging==='boolean'?battery.charging:null}};
+    });
     const incident=obj(raw.incident);
     d.incident.active=!!incident.active;d.incident.step=Math.max(1,num(incident.step,7,1));
     d.incident.note=str(incident.note,700);
@@ -426,6 +471,16 @@
   let inventoryOpenId = null; // UI-only; retain the detail panel being edited.
   let pendingImport = null; // Preview only; no live record is changed until Apply.
   let evidenceUploadBusy = false;
+  let departureEditOpen = false; // UI-only: the item editor panel.
+  // Set only when THIS page load came from a home-screen shortcut or an
+  // automation link. It labels the next history entry and is never persisted
+  // on its own; the app cannot tell why or where the link was opened.
+  let departureSource = 'in-app';
+  // Live, read-only browser report. Never estimated and never stored except as
+  // a snapshot inside a departure history entry the user saves.
+  const battery = {supported:null,level:null,charging:null};
+  let batteryManager = null;
+  let batteryRequested = false;
   const permissionState = {location:'Not checked',notification:'Not checked',storage:'Not checked',locationTest:'Not tested'};
   const app = document.getElementById('app');
   const readyCount = () => Math.round(100*CHECKS.reduce((n,c)=>n+(readinessStatus(c).ready?c.pts:0),0)/CHECKS.reduce((n,c)=>n+c.pts,0));
@@ -475,6 +530,7 @@
   function update() { save(); render(); }
   function go(page) {
     if(page!=='settings')contactEditIndex=null;
+    if(page!=='departure'){departureSource='in-app';departureEditOpen=false;}
     if(data.page==='incident' && page!=='incident' && data.incident.active)data.incident.paused=true;
     if(page==='incident' && data.incident.active)data.incident.paused=false;
     data.page=page;update();window.scrollTo({top:0,behavior:'instant'});
@@ -705,22 +761,114 @@
       <div class="link-list" style="margin-top:17px">${link('https://www.jma.go.jp/bosai/','JMA official alerts')}${link('https://www.bousai.go.jp/','Japan disaster information')}</div></section>`;
     return '';
   }
+  function departureItems() {
+    const core=DEPARTURE_CORE.filter(c=>!data.departureSetup.hidden.includes(c.id))
+      .map(c=>({...c,core:true,checked:!!data.departure[c.id]}));
+    const custom=data.departureSetup.custom.map(c=>({id:c.id,title:c.title,note:'Your own item',icon:'check',core:false,checked:c.checked}));
+    return [...core,...custom];
+  }
+  function setDepartureChecked(id,value) {
+    if(DEPARTURE_CORE_IDS.has(id)){data.departure[id]=!!value;return true;}
+    const item=data.departureSetup.custom.find(c=>c.id===id);
+    if(item){item.checked=!!value;return true;}
+    return false;
+  }
+  function clearDepartureChecks() {
+    data.departure=defaults().departure;
+    for(const item of data.departureSetup.custom)item.checked=false;
+  }
+  function recordDeparture(outcome,items=departureItems()) {
+    const snapshot=battery.supported&&battery.level!==null?{level:battery.level,charging:battery.charging}:null;
+    data.departureHistory.unshift({at:new Date().toISOString(),outcome,source:departureSource,
+      confirmed:items.filter(i=>i.checked).map(i=>i.title).slice(0,12),
+      unconfirmed:items.filter(i=>!i.checked).map(i=>i.title).slice(0,12),battery:snapshot});
+    data.departureHistory=data.departureHistory.slice(0,DEPARTURE_HISTORY_MAX);
+    departureSource='in-app';
+  }
+  function batteryText() {
+    if(battery.supported===null)return 'Checking browser battery report…';
+    if(!battery.supported)return 'Battery not reported by this browser';
+    const charging=battery.charging===true?' · charging':battery.charging===false?' · not charging':'';
+    return 'Browser reports '+battery.level+'%'+charging;
+  }
+  function batteryLow() {
+    return !!battery.supported&&battery.level!==null&&battery.level<=20&&battery.charging!==true;
+  }
+  function readBattery() {
+    const level=Number(batteryManager?.level);
+    battery.supported=Number.isFinite(level)&&level>=0&&level<=1;
+    battery.level=battery.supported?Math.round(level*100):null;
+    battery.charging=typeof batteryManager?.charging==='boolean'?batteryManager.charging:null;
+  }
+  function showBattery() {
+    // Patch only the battery text so a half-typed item name is not lost.
+    const text=batteryText(),low=batteryLow();
+    for(const el of app.querySelectorAll?.('[data-battery-status]')||[]){
+      el.textContent=text;el.classList?.toggle('p4a-battery-low',low);
+    }
+    for(const el of app.querySelectorAll?.('[data-battery-warning]')||[])el.hidden=!low;
+  }
+  function refreshBattery() {
+    // The Battery Status API exists only in some (mainly Chromium) browsers.
+    // Unsupported means unknown: never guess a level or show a fake one.
+    if(batteryManager||batteryRequested)return;
+    if(typeof navigator.getBattery!=='function'){battery.supported=false;return;}
+    batteryRequested=true;
+    Promise.resolve().then(()=>navigator.getBattery()).then(manager=>{
+      batteryManager=manager;readBattery();
+      const onChange=()=>{readBattery();showBattery();};
+      manager.addEventListener?.('levelchange',onChange);
+      manager.addEventListener?.('chargingchange',onChange);
+      showBattery();
+    }).catch(()=>{battery.supported=false;showBattery();});
+  }
+  function departureTime(at) {
+    return new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tokyo',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(at));
+  }
+  function departureHistoryPanel() {
+    const labels={confirmed:'Confirmed by you',missing:'Not all confirmed',dismissed:'Dismissed'};
+    const entries=data.departureHistory.slice(0,8);
+    return `<section class="p4a-history" aria-labelledby="p4a-history-title"><div class="p4a-section-head"><div><span class="p1b-subtitle">DEPARTURE HISTORY</span><h2 id="p4a-history-title">Your last checks</h2></div>${data.departureHistory.length?action('departure-history-clear','Clear history','btn-quiet btn-sm'):''}</div>
+      ${entries.length?`<ol class="p4a-history-list">${entries.map(e=>`<li class="p4a-outcome-${e.outcome}"><div class="p4a-history-top"><time datetime="${safe(e.at)}">${safe(departureTime(e.at))}</time><span class="p4a-outcome">${labels[e.outcome]}</span>${e.source==='shortcut'?'<span class="p4a-chip">Opened from shortcut link</span>':''}</div>
+        <p>${e.outcome==='dismissed'?'You marked this check as not relevant.':e.unconfirmed.length?'Not confirmed: '+safe(e.unconfirmed.join(', ')):'Every listed item was confirmed by you.'}</p>${e.battery?`<small>Browser-reported battery at the time: ${e.battery.level}%${e.battery.charging===true?' · charging':''}</small>`:''}</li>`).join('')}</ol>
+        ${data.departureHistory.length>entries.length?`<p class="p4a-muted">Showing the latest ${entries.length} of ${data.departureHistory.length} saved checks.</p>`:''}`
+        :'<p class="p4a-muted">No departure checks saved yet. Each confirm, “Something’s missing” or dismiss you choose is saved here on this device only.</p>'}</section>`;
+  }
+  function departureEditor() {
+    const hidden=new Set(data.departureSetup.hidden),custom=data.departureSetup.custom;
+    const visibleCount=departureItems().length;
+    return `<section class="p4a-editor" aria-labelledby="p4a-editor-title"><h3 id="p4a-editor-title">Your departure items</h3><p>Show only what you actually carry. Hidden items keep their saved state and can be shown again.</p>
+      <ul class="p4a-item-list">${DEPARTURE_CORE.map(c=>{const isHidden=hidden.has(c.id);const lock=!isHidden&&visibleCount<=1;
+        return `<li><span>${icon(c.icon,'sm')}<strong>${c.title}</strong></span><button type="button" class="btn btn-outline btn-sm" data-action="departure-hide" data-id="${c.id}" aria-pressed="${isHidden}" ${lock?'disabled title="Keep at least one item"':''}>${isHidden?'Show':'Hide'}</button></li>`;}).join('')}
+        ${custom.map(c=>`<li><span>${icon('check','sm')}<strong>${safe(c.title)}</strong></span><button type="button" class="btn btn-outline btn-sm" data-action="departure-remove" data-id="${c.id}" ${visibleCount<=1?'disabled title="Keep at least one item"':''} aria-label="Remove ${safe(c.title)}">Remove</button></li>`).join('')}</ul>
+      ${custom.length<DEPARTURE_MAX_CUSTOM?`<label class="p4a-label" for="departure-new-item">Add your own item</label><div class="p4a-add-row"><input id="departure-new-item" maxlength="40" autocomplete="off" placeholder="e.g. Office ID card, glasses, umbrella" /><button type="button" class="btn btn-primary btn-sm" data-action="departure-add">${icon('plus','sm')} Add</button></div><p class="p4a-muted">${DEPARTURE_MAX_CUSTOM-custom.length} more personal items allowed. Stored only in this browser.</p>`:`<p class="p4a-muted">You have reached ${DEPARTURE_MAX_CUSTOM} personal items. Remove one to add another.</p>`}
+      ${action('departure-customize','Done editing','btn-outline btn-sm')}</section>`;
+  }
   function departure() {
-    const things=[
-      ['wallet','Wallet','Cash and cards','wallet'],['pass','Transit pass','Card or mobile IC','document'],
-      ['phone','Phone','Battery and charger','phone'],['keys','Keys','Home and work keys','home']
-    ];
-    const missing=things.filter(([id])=>!data.departure[id]);
+    refreshBattery();
+    const things=departureItems();
+    const missing=things.filter(i=>!i.checked);
     const date=new Date(),day=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tokyo',weekday:'long',day:'numeric',month:'long'}).format(date);
     const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
-    return `<section class="p1b-departure">${pageHeader('DEPARTURE · 手荷物確認','A last check before leaving.','This is a manual in-app lock-screen-style preview, not an operating-system notification. No geofence, Bluetooth tag or automatic departure detection is active.')}
+    const tile=i=>{
+      const hint=i.id==='phone'?`<span class="p1b-departure-hint p4a-battery ${batteryLow()?'p4a-battery-low':''}" data-battery-status>${safe(batteryText())}</span>`:`<span class="p1b-departure-hint">${safe(i.note)}</span>`;
+      return `<button type="button" class="p1b-departure-item ${i.checked?'confirmed':''}" data-action="departure-toggle" data-id="${safe(i.id)}" aria-pressed="${i.checked}"><span class="p1b-departure-icon">${icon(i.icon)}</span><strong>${safe(i.title)}</strong><small>${i.checked?'With me ✓':'Not checked'}</small>${hint}</button>`;
+    };
+    const showsPhone=things.some(i=>i.id==='phone');
+    return `<section class="p1b-departure">${pageHeader('DEPARTURE · 手荷物確認','A last check before leaving.','This is a manual in-app lock-screen-style preview, not an operating-system notification. Open it yourself or from a home-screen shortcut you set up. No geofence, Bluetooth tag or automatic departure detection is active.')}
+      ${departureSource==='shortcut'?`<div class="p4a-shortcut-band" role="status">${icon('info','sm')}<span>Opened from a shortcut link. This app does not know where you are or why the link was opened.</span></div>`:''}
       <div class="p1b-departure-layout"><div class="p1b-lock-screen" role="group" aria-label="Manual departure reminder preview"><div class="p1b-lock-time"><span>${safe(day)}</span><strong>${safe(clock)}</strong><small>JAPAN STANDARD TIME · IN-APP PREVIEW</small></div>
         <div class="p1b-notification"><div class="p1b-notification-top"><span class="p1b-notification-icon">${icon('eye','sm')}</span><span>DISASTER MANAGEMENT</span><span class="p1b-notification-manual">MANUAL</span></div><h2>Leaving? Quick check.</h2><p>Tap what you physically have with you. Unchecked means <strong>not confirmed</strong>, not necessarily missing.</p>
-          <div class="p1b-departure-items">${things.map(([id,title,note,ic])=>`<button type="button" class="p1b-departure-item ${data.departure[id]?'confirmed':''}" data-action="departure-toggle" data-id="${id}" aria-pressed="${!!data.departure[id]}"><span class="p1b-departure-icon">${icon(ic)}</span><strong>${title}</strong><small>${data.departure[id]?'With me ✓':'Not checked'}</small><span class="p1b-departure-hint">${safe(note)}</span></button>`).join('')}</div>
-          <div class="p1b-departure-actions">${action('departure-all','All with me · Save','btn-primary btn-lg')}${action('departure-missing',"Something’s missing →",'btn-outline btn-lg')}</div><div class="p1b-notification-bottom"><span>${missing.length} not confirmed</span>${action('go','Not relevant · Dismiss','btn-quiet btn-sm','data-page="watch"')}</div>
+          <div class="p1b-departure-items">${things.map(tile).join('')}</div>
+          ${showsPhone?`<p class="p4a-battery-warning" data-battery-warning ${batteryLow()?'':'hidden'}>${icon('info','sm')}<span>Battery is at or below 20% and not charging. Consider charging or bringing a power bank.</span></p>`:''}
+          <div class="p1b-departure-actions">${action('departure-all','All with me · Save','btn-primary btn-lg')}${action('departure-missing',"Something’s missing →",'btn-outline btn-lg')}</div><div class="p1b-notification-bottom"><span>${missing.length} not confirmed</span>${action('departure-dismiss','Not relevant · Dismiss','btn-quiet btn-sm')}</div>
         </div><p class="p1b-lock-disclaimer">A phone lock screen cannot be triggered by this app. Open this page yourself before leaving.</p></div>
-        <aside class="p1b-departure-side"><span class="p1b-subtitle">HOW IT WORKS</span><h3>Two deliberate choices.</h3><p><strong>All with me</strong> records your confirmation and returns to Watch. <strong>Something’s missing</strong> opens practical alternatives, one at a time.</p><div class="p1b-side-note">${icon('info')}<span>Items selected above remain saved until you finish or reset this check. No tag, station, or location has been detected.</span></div>${action('departure-reset','Clear this check','btn-outline btn-lg')}<div class="p1b-side-next"><span>NEXT IF YOU NEED HELP</span><strong>Stranded options</strong><p>Manual suggestions. No claimed route, distance, price or guaranteed service.</p></div></aside>
-      </div></section>`;
+        <aside class="p1b-departure-side"><span class="p1b-subtitle">HOW IT WORKS</span><h3>Three deliberate choices.</h3><p><strong>All with me</strong> saves your confirmation. <strong>Something’s missing</strong> saves what was not confirmed and opens practical alternatives. <strong>Dismiss</strong> saves that this check was not relevant. Each one is added to your departure history.</p>
+          ${departureEditOpen?departureEditor():action('departure-customize','Edit my items','btn-outline btn-lg')}
+          <div class="p1b-side-note">${icon('info')}<span>Items selected above remain saved until you finish or reset this check. No tag, station, or location has been detected.</span></div>${action('departure-reset','Clear this check','btn-outline btn-lg')}
+          <div class="p4a-faster"><span class="p1b-subtitle">OPEN IT FASTER</span><p><strong>Android:</strong> after installing the app, long-press its home-screen icon and choose <strong>Departure check</strong>.</p><p>A phone automation app can open this link when you leave a place. Your phone’s automation handles location; this app never receives it.</p>${action('copy-departure-link','Copy departure link','btn-outline btn-sm')}</div>
+          <div class="p1b-side-next"><span>NEXT IF YOU NEED HELP</span><strong>Stranded options</strong><p>Manual suggestions. No claimed route, distance, price or guaranteed service.</p></div></aside>
+      </div>${departureHistoryPanel()}</section>`;
   }
   function stranded() {
     const idx=data.strandedStep,p=STRANDED[idx];
@@ -1465,23 +1613,67 @@
       data.incident=defaults().incident;
       go('log');return toast('Guide review saved locally; no emergency action was sent.');
     }
-    if(name==='departure-toggle'){data.departure[id]=!data.departure[id];return update();}
-    if(name==='departure-reset'){data.departure={wallet:false,pass:false,phone:false,keys:false};return update();}
-    if(name==='departure-finish') {
-      const missing=Object.keys(data.departure).filter(k=>!data.departure[k]);
-      if(missing.length){data.strandedStep=0;go('stranded');return toast('Review the missing items and try a fallback.');}
-      addLog('Departure check completed','Wallet, pass, phone and keys confirmed with you.','departure','confirmed');
-      data.departure={wallet:false,pass:false,phone:false,keys:false};
-      go('watch');return toast('Departure check saved.');
+    if(name==='departure-toggle'){
+      const item=departureItems().find(i=>i.id===id);
+      if(!item)return;
+      setDepartureChecked(id,!item.checked);return update();
     }
+    if(name==='departure-reset'){clearDepartureChecks();return update();}
     if(name==='departure-all'){
-      addLog('Departure check confirmed','You personally confirmed wallet, transit pass, phone and keys.','departure','confirmed');
-      data.departure=defaults().departure;
+      // "All with me" is the user's own statement about every listed item.
+      const items=departureItems().map(i=>({...i,checked:true}));
+      recordDeparture('confirmed',items);
+      addLog('Departure check confirmed','You personally confirmed: '+items.map(i=>i.title).join(', ')+'.','departure','confirmed');
+      clearDepartureChecks();
       go('watch');return toast('Your manual confirmation was saved.');
     }
     if(name==='departure-missing'){
+      const items=departureItems(),unconfirmed=items.filter(i=>!i.checked).map(i=>i.title);
+      recordDeparture('missing',items);
+      addLog('Departure check: not all confirmed',unconfirmed.length?'Not confirmed by you: '+unconfirmed.join(', ')+'. Stranded options opened.':'All items were marked, but you chose “Something’s missing”. Stranded options opened.','departure','recorded');
       data.strandedStep=0;go('stranded');
       return toast('Try one alternative at a time. Check availability yourself.');
+    }
+    if(name==='departure-dismiss'){
+      recordDeparture('dismissed');clearDepartureChecks();
+      go('watch');return toast('Dismissed. Saved in departure history only.');
+    }
+    if(name==='departure-customize'){departureEditOpen=!departureEditOpen;return render();}
+    if(name==='departure-hide'){
+      if(!DEPARTURE_CORE_IDS.has(id))return;
+      const hidden=data.departureSetup.hidden;
+      if(hidden.includes(id)){data.departureSetup.hidden=hidden.filter(x=>x!==id);return update();}
+      if(departureItems().length<=1)return toast('Keep at least one item in your check.');
+      hidden.push(id);data.departure[id]=false;return update();
+    }
+    if(name==='departure-add'){
+      const input=field('departure-new-item'),title=String(input?.value||'').replace(/\s+/g,' ').trim().slice(0,40);
+      if(!title)return toast('Type an item name first.');
+      if(data.departureSetup.custom.length>=DEPARTURE_MAX_CUSTOM)return toast('You can keep up to '+DEPARTURE_MAX_CUSTOM+' personal items.');
+      const lower=title.toLocaleLowerCase();
+      if(departureItems().some(i=>i.title.toLocaleLowerCase()===lower)||DEPARTURE_CORE.some(c=>c.title.toLocaleLowerCase()===lower))
+        return toast('That item is already in your list.');
+      data.departureSetup.custom.push({id:'d-'+data.departureSetup.nextId++,title,checked:false});
+      update();return toast('Added “'+title+'” to your departure check.');
+    }
+    if(name==='departure-remove'){
+      const item=data.departureSetup.custom.find(c=>c.id===id);
+      if(!item)return;
+      if(departureItems().length<=1)return toast('Keep at least one item in your check.');
+      if(!confirm('Remove “'+item.title+'” from your departure items? Earlier history entries keep their text.'))return;
+      data.departureSetup.custom=data.departureSetup.custom.filter(c=>c.id!==id);return update();
+    }
+    if(name==='departure-history-clear'){
+      if(!data.departureHistory.length)return;
+      if(!confirm('Delete all '+data.departureHistory.length+' saved departure checks from this device? Activity-log entries are not affected.'))return;
+      data.departureHistory=[];update();return toast('Departure history cleared.');
+    }
+    if(name==='copy-departure-link'){
+      const here=window.location||{};
+      const link=String(here.origin||'')+String(here.pathname||'')+'?open=departure';
+      if(!here.origin||!navigator.clipboard?.writeText)return toast('Copy not available. Link: '+link);
+      navigator.clipboard.writeText(link).then(()=>toast('Departure link copied.')).catch(()=>toast('Copy not available. Link: '+link));
+      return;
     }
     if(name==='stranded-select'){data.strandedStep=Math.min(STRANDED.length-1,Math.max(0,index));return update();}
     if(name==='stranded-next'){data.strandedStep=(data.strandedStep+1)%STRANDED.length;return update();}
@@ -1713,6 +1905,29 @@
     if(current)current.textContent=manualCountdown(data.night.leaveAt);
   },1000);
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+  // Home-screen shortcuts (manifest) and phone automations open ./?open=<page>.
+  // Only a small allow-list is honoured, and the parameter is removed so a
+  // later reload does not pretend to be another shortcut launch.
+  function applyLaunchLink() {
+    try {
+      const here=window.location;
+      if(!here||typeof here.search!=='string'||!here.search)return;
+      const params=new URLSearchParams(here.search),target=params.get('open');
+      if(!target)return;
+      params.delete('open');
+      const rest=params.toString();
+      window.history?.replaceState?.(null,'',here.pathname+(rest?'?'+rest:'')+(here.hash||''));
+      // Allowed even while storage is quarantined: emergency pages must open.
+      if(!LAUNCH_PAGES.includes(target))return;
+      if(data.page==='incident'&&target!=='incident'&&data.incident.active)data.incident.paused=true;
+      data.page=target;
+      if(target==='incident'&&data.incident.active)data.incident.paused=false;
+      if(target==='departure')departureSource='shortcut';
+      if(target==='stranded')data.strandedStep=0;
+      save();
+    } catch { /* A malformed link must never block opening the app. */ }
+  }
+  applyLaunchLink();
   render();
   // Browsers also treat loopback HTTP as a secure context for local smoke tests.
   if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))){

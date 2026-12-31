@@ -55,27 +55,24 @@ test('Phase 1A Watch, setup and Readiness work at 320–412px without misleading
   };
 
   await page.goto(url,{waitUntil:'domcontentloaded'});
-  await page.getByText('Nothing to preview yet.').waitFor();
+  await page.getByText('Live feeds: not connected').waitFor();
   await photo('watch-quiet-412.png');
   for(const width of [375,320,412])await noOverflow(width);
-  await page.getByRole('button',{name:'Show example prediction'}).click();
-  await page.getByText('DEMO · NO FORECAST').waitFor();
-  await photo('watch-demo-412.png');
-  await page.getByRole('button',{name:'List',exact:true}).click();
-  await page.getByText('DEMO only · Heavy rain commute scenario, not a real prediction.').waitFor();
-  await page.getByRole('button',{name:'Cards',exact:true}).click();
-  await page.getByText('DEMO · NOT LIVE').waitFor();
-  await page.getByRole('button',{name:'Dismiss example'}).click();
-  await page.getByText('STATUS UNKNOWN').waitFor();
-  await page.getByRole('button',{name:'Radar',exact:true}).click();
-  await page.getByText('Nothing to preview yet.').waitFor();
+  assert.equal(await page.getByRole('button',{name:'Radar',exact:true}).count(),0,'no layout toggle without a live feed');
+  assert.equal(await page.getByText('DEMO').count(),0,'no example forecast without a live feed');
+  await page.getByRole('button',{name:/Live feeds: not connected/}).click();
+  await page.locator('#p1c-sources').waitFor();
+  await page.getByText('JMA / weather / earthquakes').waitFor();
+  await page.getByRole('button',{name:'Watch',exact:true}).click();
+  await page.getByText('Live feeds: not connected').waitFor();
 
   await page.getByRole('button',{name:'Start setup'}).click();
   await page.getByRole('heading',{name:'A quiet watcher for a loud country.'}).waitFor();
   await photo('onboarding-412.png');
   await page.getByRole('button',{name:'Skip this step'}).click();
   await page.getByRole('heading',{name:'Make your emergency kit visible.'}).waitFor();
-  await page.getByRole('button',{name:'Back'}).click();
+  await page.getByRole('button',{name:'← Back',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Back to Watch'}).count(),1,'setup tour has a header back arrow');
   await page.getByRole('heading',{name:'A quiet watcher for a loud country.'}).waitFor();
   await page.getByRole('button',{name:'Exit tour'}).click();
 

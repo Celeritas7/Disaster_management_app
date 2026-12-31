@@ -100,7 +100,7 @@ test('mobile Settings/scroll shortcuts and original records survive offline relo
   assert.equal(await page.locator('.bottom-nav [data-page="settings"]').count(),1);
   assert.equal((await snapshot()).contacts.length,2);
   assert.equal((await snapshot()).logs[0].title,'Earlier observation');
-  assert.ok((await page.evaluate(()=>caches.keys())).includes('disaster-management-app-v14'));
+  assert.ok((await page.evaluate(()=>caches.keys())).includes('disaster-management-app-v15'));
   assert.deepEqual(errors,[]);
   if(process.env.DMA_SCREENSHOT_DIR){
     mkdirSync(process.env.DMA_SCREENSHOT_DIR,{recursive:true});

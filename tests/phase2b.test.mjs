@@ -47,7 +47,7 @@ test('Pre-2B version-1 records and their exact original checks survive, without 
   const old=sampleLegacy(),h=harness(old);
   assert.match(h.app.innerHTML,/14 core preparation checks/);
   assert.match(h.app.innerHTML,/Target \/ amount unknown/);
-  assert.match(h.app.innerHTML,/System verified: none/);
+  assert.match(h.app.innerHTML,/Nothing is system-verified/);
   assert.equal((h.app.innerHTML.match(/class="p2b-inventory-item/g)||[]).length,14);
   assert.match(h.app.innerHTML,/2 \/ 14 counted · 4 marked by you/);
   h.click('go',{page:'watch'});
@@ -174,7 +174,7 @@ test('Phase 2B style remains in the latest owned shell without changing the stor
   assert.match(css,/\.p2b-inventory-item/);
   assert.match(css,/@media\(max-width:360px\)/);
   assert.match(html,/href="\.\/phase2b\.css"/);
-  assert.match(sw,/disaster-management-app-v14/);
+  assert.match(sw,/disaster-management-app-v15/);
   assert.match(sw,/\.\/phase2b\.css/);
   assert.match(js,/disaster-management:v1/);
   assert.doesNotMatch(js,/localStorage\.clear\(/);

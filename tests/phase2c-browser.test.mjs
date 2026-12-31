@@ -156,7 +156,7 @@ test('Phase 2C: explicit browser permissions, preview/undo, encrypted import and
   await page.reload({waitUntil:'domcontentloaded',timeout:15000});
   await page.getByRole('heading',{name:'Clarity and control.'}).waitFor();
   const offline=await page.evaluate(async()=>({caches:await caches.keys(),record:JSON.parse(localStorage.getItem('disaster-management:v1'))}));
-  assert.ok(offline.caches.includes('disaster-management-app-v14'));
+  assert.ok(offline.caches.includes('disaster-management-app-v15'));
   assert.equal(offline.record.readiness.custom[0].title,'Prescription glasses');
   assert.equal(offline.record.logs[0].note,'My private log');
   await screenshot('phase2c-offline-375.png');await noOverflow();

@@ -157,7 +157,7 @@ test('Phase 1C Night Out, after-action, log, settings, mobile layout and offline
     return {blocked,caches:await caches.keys(),profile:JSON.parse(localStorage.getItem('disaster-management:v1')).profile};
   });
   assert.equal(check.blocked,true);
-  assert.ok(check.caches.includes('disaster-management-app-v14'));
+  assert.ok(check.caches.includes('disaster-management-app-v15'));
   assert.equal(check.profile.home,'My saved home');
   assert.deepEqual(errors,[]);
 });

@@ -238,7 +238,7 @@ test('manifest shortcuts, offline shell and stylesheet are wired for Phase 4A',(
   const urls=manifest.shortcuts.map(s=>s.url);
   assert.deepEqual(urls,['./?open=departure','./?open=incident','./?open=stranded']);
   for(const s of manifest.shortcuts){assert.ok(s.name&&s.short_name);assert.ok(s.icons[0].src.startsWith('./'));}
-  assert.match(sw,/disaster-management-app-v14/);
+  assert.match(sw,/disaster-management-app-v15/);
   assert.match(sw,/'\.\/phase4a\.css'/);
   assert.match(html,/href="\.\/phase4a\.css"/);
   assert.match(css,/\.p4a-item-list \.btn\{min-height:44px/);

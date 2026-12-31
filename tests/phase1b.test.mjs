@@ -30,7 +30,8 @@ function harness(raw) {
 
 test('Departure preview is explicitly manual; confirmation and fallback are separate actions',()=>{
   const h=harness();h.click('go',{page:'departure'});
-  assert.match(h.app.innerHTML,/in-app lock-screen-style preview/);
+  assert.match(h.app.innerHTML,/A manual check you open yourself/);
+  assert.doesNotMatch(h.app.innerHTML,/IN-APP PREVIEW|p1b-lock-time/,'no imitation lock-screen clock');
   assert.match(h.app.innerHTML,/No geofence, Bluetooth tag or automatic departure detection/);
   assert.match(h.app.innerHTML,/All with me · Save/);
   assert.match(h.app.innerHTML,/Something’s missing/);
@@ -136,6 +137,6 @@ test('Phase 1B CSS and shell files are cached together for offline use',()=>{
   assert.match(html,/href="\.\/phase1b\.css"/);
   assert.match(css,/\.p1b-incident/);
   assert.match(css,/@media\(max-width:680px\)/);
-  assert.match(worker,/disaster-management-app-v14/);
+  assert.match(worker,/disaster-management-app-v15/);
   assert.match(worker,/\.\/phase1b\.css/);
 });

@@ -135,7 +135,7 @@ test('Phase 3C: local photo evidence, v1 backup, offline rehearsal and no inferr
   await context.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded',timeout:15000});
   const caches=await page.evaluate(()=>caches.keys());
-  assert.ok(caches.includes('disaster-management-app-v14'));
+  assert.ok(caches.includes('disaster-management-app-v15'));
   assert.ok(caches.includes('kg-chart-offline-v1'));
   await page.evaluate(()=>document.querySelector('button[data-action="go"][data-page="log"]')?.click());
   assert.match(await page.locator('.p3c-records').innerText(),/Self-reported observation/);

@@ -125,7 +125,7 @@ test('Phase 2B inventory, legacy checks, real mobile controls, backup and offlin
   await page.reload({waitUntil:'domcontentloaded',timeout:15000});
   await page.getByRole('heading',{name:'A kit you can actually review.'}).waitFor();
   const offline=await page.evaluate(async()=>({caches:await caches.keys(),record:JSON.parse(localStorage.getItem('disaster-management:v1'))}));
-  assert.ok(offline.caches.includes('disaster-management-app-v14'));
+  assert.ok(offline.caches.includes('disaster-management-app-v15'));
   assert.equal(offline.record.readiness.custom[0].title,'Prescription glasses');
   assert.equal(offline.record.readiness.items.water.quantity,9);
   assert.equal(offline.record.logs[0].note,'Keep me');

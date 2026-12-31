@@ -149,7 +149,7 @@ test('Phase 2A places, contact priority, phone confirmation, old data and offlin
     return {blocked,caches:await caches.keys(),record:JSON.parse(localStorage.getItem('disaster-management:v1'))};
   });
   assert.equal(offline.blocked,true);
-  assert.ok(offline.caches.includes('disaster-management-app-v14'));
+  assert.ok(offline.caches.includes('disaster-management-app-v15'));
   assert.equal(offline.record.profile.station,'Minami-Urawa Station');
   assert.equal(offline.record.contacts.length,2);
   assert.deepEqual(errors,[]);

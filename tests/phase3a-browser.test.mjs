@@ -117,7 +117,7 @@ test('Phase 3A: mobile help, missed-step resume, phone fallback, simplified/offl
   await page.getByRole('heading',{name:'Stay or evacuate?'}).waitFor();
   assert.equal(await page.locator('a[href="tel:119"]').count()>0,true);
   const after=await page.evaluate(async()=>({caches:await caches.keys(),record:JSON.parse(localStorage.getItem('disaster-management:v1'))}));
-  assert.ok(after.caches.includes('disaster-management-app-v14'));
+  assert.ok(after.caches.includes('disaster-management-app-v15'));
   assert.equal(after.record.incident.stepOutcomes['1'],'skip');
   assert.equal(after.record.incident.oneStep,true);
   assert.equal(after.record.contacts[0].name,'Family');

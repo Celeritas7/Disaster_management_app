@@ -38,8 +38,10 @@
     border-radius: 13px;
     padding: 8px;
     margin: 0 0 18px;
-    scrollbar-width: thin;
+    /* Still scrolls sideways; the native bar under the chips is hidden. */
+    scrollbar-width: none;
   }
+  .p1c-setting-jumps::-webkit-scrollbar { display: none; }
   .p1c-setting-jumps a {
     flex: 0 0 auto;
     min-height: 40px;
@@ -70,3 +72,80 @@
     box-shadow: 0 6px 24px rgba(0, 0, 0, .34);
   }
 }
+
+/* UI polish (v15): back arrow on sub-screens, step-1 call row, Watch feeds
+   line, Departure without the lock-screen block, one-line Ready legend. */
+.mobile-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #eef2fb;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+.mobile-back .ico { transform: scaleX(-1); }
+.mobile-back:focus-visible { outline: 2px solid #8f99ff; outline-offset: 2px; }
+
+.p5-call-row { margin: 18px 0 6px; }
+.p5-ok-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 92px;
+  padding: 20px;
+  border: 2px solid #ffc861;
+  border-radius: 15px;
+  background: #ffb020;
+  color: #111;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.p5-ok-next strong { display: block; font-size: clamp(20px, 3vw, 27px); line-height: 1.2; }
+.p5-ok-next small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.4; color: #2a1d00; }
+.p5-ok-next:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.p1b-incident .p1b-emergency-bar { margin-top: 14px; }
+
+.p5-feeds-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin: 4px 0 18px;
+  padding: 10px 14px;
+  border: 1px solid #3a4866;
+  border-radius: 13px;
+  background: #111a2b;
+  color: #dbe3f6;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.p5-feeds-line > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.p5-feeds-line strong { font-size: 14px; font-weight: 650; color: #f1f4fb; }
+.p5-feeds-line small { font-size: 12px; color: #aeb9d0; margin-top: 2px; }
+.p5-feeds-line:focus-visible { outline: 2px solid #8f99ff; outline-offset: 2px; }
+.p1a-watch-page .p1a-readiness-strip { margin-top: 22px; }
+.p5-official-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 20px 0 6px; font-size: 13px; color: #aeb9d0; }
+
+.p5-departure-card { margin-top: 0; max-width: 690px; min-width: 0; }
+.p5-departure-card h2 { margin-top: 0; }
+.p5-departure-actions { grid-template-columns: 1fr 1fr; }
+.p5-departure-actions .btn:last-child { grid-column: 1 / -1; }
+.p5-departure-count { margin: 12px 0 0 !important; font-size: 12px !important; color: #c0b8cb !important; }
+
+p.p2b-status-key { display: block; margin: 10px 0 20px; padding: 0; border: 0; background: none; font-size: 12px; line-height: 1.6; color: #bfb7cb; }
+
+@media (max-width: 680px) {
+  .p5-call-row > a, .p5-ok-next { min-height: 80px; padding: 16px 18px; }
+}
+

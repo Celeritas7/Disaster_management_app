@@ -139,7 +139,7 @@ test('Phase 3B: bilingual previews, priority SMS, interrupted drafts, old v1 and
   await page.locator('#p3b-message-preview').waitFor();
   assert.match(await page.locator('.p3b-recipient').nth(1).innerText(),/delivery UNKNOWN/);
   const after=await page.evaluate(async()=>({caches:await caches.keys(),record:JSON.parse(localStorage.getItem('disaster-management:v1'))}));
-  assert.ok(after.caches.includes('disaster-management-app-v14'));
+  assert.ok(after.caches.includes('disaster-management-app-v15'));
   assert.equal(after.record.version,1);
   assert.equal(after.record.profile.home,'Historic home — NOT CURRENT');
   assert.equal(after.record.logs.at(-1).note,'Preserve me');

@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run dependency-free cache, storage and UI-contract tests
-        run: node --test tests/phase1s.test.mjs tests/phase1a.test.mjs tests/phase1b.test.mjs tests/phase1c.test.mjs tests/phase2a.test.mjs tests/phase2b.test.mjs tests/phase2c.test.mjs tests/phase3a.test.mjs tests/phase3b.test.mjs tests/phase3c.test.mjs tests/mobile-ux.test.mjs tests/phase4a.test.mjs
+        run: node --test tests/phase1s.test.mjs tests/phase1a.test.mjs tests/phase1b.test.mjs tests/phase1c.test.mjs tests/phase2a.test.mjs tests/phase2b.test.mjs tests/phase2c.test.mjs tests/phase3a.test.mjs tests/phase3b.test.mjs tests/phase3c.test.mjs tests/mobile-ux.test.mjs tests/phase4a.test.mjs tests/ui-polish.test.mjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1

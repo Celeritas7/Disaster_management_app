@@ -139,7 +139,7 @@ test('Phase 4A: personal departure items, history, battery report, shortcut link
   await page.getByText('Are you hurt?').first().waitFor();
   assert.equal(await page.locator('.p1b-call-primary').first().getAttribute('href'),'tel:119');
   const keys=await page.evaluate(()=>caches.keys());
-  assert.ok(keys.includes('disaster-management-app-v14'));
+  assert.ok(keys.includes('disaster-management-app-v15'));
   assert.ok(keys.includes('kg-chart-offline-v1'));
   await page.goto(url+'?open=departure',{waitUntil:'domcontentloaded',timeout:15000});
   await page.locator('.p4a-shortcut-band').waitFor();
